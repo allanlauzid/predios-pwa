@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#522797">
+<meta name="description" content="Veja os prédios ao redor de você ou de uma área desenhada no mapa e abra buscas de venda e aluguel já filtradas.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prédios">
+<title>Prédios por perto</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div id="map" role="application" aria-label="Mapa"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V5.5A1.5 1.5 0 0 1 6.5 4h7A1.5 1.5 0 0 1 15 5.5V21h4v-9.5a1 1 0 0 0-.8-1L17 10.2V21M3 21h18M8.5 8h3M8.5 11.5h3M8.5 15h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div class="brand-text">
+      <h1>Prédios por perto</h1>
+      <p id="subtitle">Toque no mapa ou use sua localização</p>
+    </div>
+  </div>
+  <button class="icon-btn" id="btn-settings" aria-label="Ajustes">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z M19.4 13.5a7.7 7.7 0 0 0 0-3l1.9-1.5-2-3.4-2.3.9a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.3-.9-2 3.4 1.9 1.5a7.7 7.7 0 0 0 0 3l-1.9 1.5 2 3.4 2.3-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.3.9 2-3.4Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+  </button>
+</header>
+
+<div id="drawbar" class="drawbar" hidden>
+  <p id="draw-hint">Toque no mapa para marcar os cantos da área.</p>
+  <div class="drawbar-actions">
+    <button class="chip-btn" id="draw-undo">Desfazer</button>
+    <button class="chip-btn chip-primary" id="draw-done" disabled>Concluir</button>
+    <button class="chip-btn" id="draw-cancel">Cancelar</button>
+  </div>
+</div>
+
+<button class="fab" id="locate" aria-label="Usar minha localização">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+</button>
+
+<section id="sheet" class="sheet" aria-label="Painel de prédios">
+  <div id="grab" class="grab" role="button" tabindex="0" aria-label="Expandir ou recolher o painel"><span class="grab-bar"></span></div>
+  <div class="tabs" role="tablist" aria-label="Seções">
+    <button role="tab" id="tab-predios" data-tab="predios" aria-selected="true">Prédios</button>
+    <button role="tab" id="tab-filtros" data-tab="filtros" aria-selected="false">Filtros</button>
+    <button role="tab" id="tab-salvos" data-tab="salvos" aria-selected="false">Salvos</button>
+  </div>
+  <div id="content" class="content" role="tabpanel" aria-live="polite"></div>
+</section>
+
+<dialog id="settings" class="dialog" aria-labelledby="settings-title">
+  <form method="dialog" class="dialog-inner" id="settings-form">
+    <div class="dialog-head">
+      <h2 id="settings-title">Ajustes</h2>
+      <button class="icon-btn icon-btn-dark" value="cancel" aria-label="Fechar" formnovalidate>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <label class="field">
+      <span>Chave do Google Places (opcional)</span>
+      <input id="gkey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…">
+      <small>Sem a chave, os prédios vêm do OpenStreetMap. Com ela, o app soma os resultados do Google e remove duplicados. A chave fica só neste aparelho. Restrinja-a por domínio no console do Google e limite o gasto.</small>
+    </label>
+    <div class="dialog-actions">
+      <button class="btn btn-primary" value="save">Salvar</button>
+      <button class="btn btn-ghost" type="button" id="btn-clear">Apagar favoritos e anúncios</button>
+    </div>
+    <p class="credits">Mapa © OpenStreetMap, © CARTO. Prédios: OpenStreetMap (Overpass) e Google Places. Para instalar, use “Adicionar à tela inicial” do navegador.</p>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
