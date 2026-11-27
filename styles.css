@@ -49,7 +49,7 @@ body {
   overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
 }
-button, input { font: inherit; color: inherit; }
+button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
 [hidden] { display: none !important; }
@@ -303,6 +303,53 @@ h3.section { font-size: 1rem; margin: 20px 0 8px; }
   transition: opacity 0.25s var(--ease), transform 0.25s var(--ease);
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- novas telas ---------- */
+.leaflet-tile-pane { filter: saturate(0.45) brightness(1.04) contrast(0.96); }
+.input.area { min-height: 84px; padding: 10px 12px; resize: vertical; line-height: 1.4; }
+select.input { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--ink-2) 50%), linear-gradient(135deg, var(--ink-2) 50%, transparent 50%); background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%; background-size: 6px 6px; background-repeat: no-repeat; padding-right: 36px; }
+.input.sm { min-height: 44px; font-size: 0.9375rem; }
+.engines { display: grid; gap: 8px; }
+.hub { display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.hub-t { font-weight: 700; }
+.hub-b { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.hub-b .btn { min-height: 44px; padding: 0 4px; font-size: 0.8125rem; }
+.triage { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0; }
+.triage label { display: grid; gap: 4px; font-size: 0.8125rem; color: var(--ink-2); font-weight: 600; }
+.row-main.static { cursor: default; }
+.row-main.static:active { background: none; }
+.cmp { display: flex; align-items: center; gap: 6px; padding: 0 8px; font-size: 0.8125rem; font-weight: 600; color: var(--ink-2); min-height: 48px; }
+.cmp input, .check input { width: 22px; height: 22px; accent-color: var(--purple); }
+.check { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 4px; font-weight: 600; color: var(--ink-2); }
+.tablewrap { overflow-x: auto; margin: 8px -4px 12px; -webkit-overflow-scrolling: touch; }
+table { border-collapse: collapse; min-width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); font-size: 0.875rem; white-space: nowrap; }
+th { color: var(--ink-2); font-weight: 600; }
+td.best { background: var(--green-soft); color: var(--green-ink); font-weight: 700; }
+.aibox { margin-top: 12px; padding: 12px; border-radius: var(--radius); background: var(--purple-soft); display: grid; gap: 6px; }
+.aibox p { white-space: pre-wrap; }
+.aibox small { color: var(--ink-2); }
+.tipcard { display: grid; gap: 10px; }
+.tipcard .btn { min-height: 44px; }
+.segopt { display: grid; }
+.segopt input { position: absolute; opacity: 0; pointer-events: none; }
+.segopt span { min-height: 44px; display: grid; place-items: center; border-radius: 9px; font-weight: 600; color: var(--ink-2); }
+.segopt input:checked + span { background: var(--purple); color: var(--yellow); }
+.segopt input:focus-visible + span { outline: 3px solid var(--orange); outline-offset: 2px; }
+.conn { border: 1.5px solid var(--line); border-radius: var(--radius); }
+.conn summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: 8px 12px; font-weight: 700; cursor: pointer; list-style: none; }
+.conn summary::-webkit-details-marker { display: none; }
+.conn[open] summary { border-bottom: 1px solid var(--line); }
+.conn-body { display: grid; gap: 12px; padding: 12px; }
+.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; counter-reset: s; }
+.steps li { counter-increment: s; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.steps li > span::before { content: counter(s) ". "; font-weight: 800; color: var(--purple); }
+.steps .btn { min-height: 44px; padding: 0 14px; flex: none; }
+code { font-size: 0.8125rem; background: var(--surface); padding: 1px 6px; border-radius: 6px; overflow-wrap: anywhere; }
+.connmsg { font-size: 0.875rem; min-height: 1.2em; }
+.connmsg.ok { color: var(--green-ink); font-weight: 700; }
+.connmsg.bad { color: var(--orange-ink); font-weight: 700; }
+.dialog { max-height: 92dvh; overflow-y: auto; }
 
 @media (min-width: 760px) {
   .topbar, .drawbar { right: auto; width: 400px; }

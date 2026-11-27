@@ -48,6 +48,7 @@
   <div id="grab" class="grab" role="button" tabindex="0" aria-label="Expandir ou recolher o painel"><span class="grab-bar"></span></div>
   <div class="tabs" role="tablist" aria-label="Seções">
     <button role="tab" id="tab-predios" data-tab="predios" aria-selected="true">Prédios</button>
+    <button role="tab" id="tab-buscar" data-tab="buscar" aria-selected="false">Buscar</button>
     <button role="tab" id="tab-filtros" data-tab="filtros" aria-selected="false">Filtros</button>
     <button role="tab" id="tab-salvos" data-tab="salvos" aria-selected="false">Salvos</button>
   </div>
@@ -57,21 +58,67 @@
 <dialog id="settings" class="dialog" aria-labelledby="settings-title">
   <form method="dialog" class="dialog-inner" id="settings-form">
     <div class="dialog-head">
-      <h2 id="settings-title">Ajustes</h2>
+      <h2 id="settings-title">Ajustes e chaves</h2>
       <button class="icon-btn icon-btn-dark" value="cancel" aria-label="Fechar" formnovalidate>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
     </div>
-    <label class="field">
-      <span>Chave do Google Places (opcional)</span>
-      <input id="gkey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…">
-      <small>Sem a chave, os prédios vêm do OpenStreetMap. Com ela, o app soma os resultados do Google e remove duplicados. A chave fica só neste aparelho. Restrinja-a por domínio no console do Google e limite o gasto.</small>
+    <p class="muted"><b>O app funciona sem nenhuma chave.</b> As chaves abaixo são opcionais e ficam só neste aparelho.</p>
+
+    <details class="conn">
+      <summary><span>Google Places · mais prédios</span><span class="chip chip-warn" id="st-g">não configurado</span></summary>
+      <div class="conn-body">
+        <p class="muted">Soma os prédios do Google aos do OpenStreetMap. Exige conta Google e cartão cadastrado; há crédito mensal gratuito.</p>
+        <ol class="steps">
+          <li><span>Crie um projeto</span><a class="btn btn-secondary" href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Abrir</a></li>
+          <li><span>Ative o faturamento</span><a class="btn btn-secondary" href="https://console.cloud.google.com/billing" target="_blank" rel="noopener">Abrir</a></li>
+          <li><span>Ative a “Places API (New)”</span><a class="btn btn-secondary" href="https://console.cloud.google.com/apis/library/places.googleapis.com" target="_blank" rel="noopener">Abrir</a></li>
+          <li><span>Crie a chave em Credenciais</span><a class="btn btn-secondary" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Abrir</a></li>
+          <li><span>Restrinja a chave a este site. Copie o endereço <code id="origin"></code> e cole em “Restrições de aplicativo > Sites”. Defina também um limite de gasto.</span><button class="btn btn-secondary" type="button" data-copy="1">Copiar</button></li>
+        </ol>
+        <label class="field"><span>Cole a chave</span><input id="gkey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…"></label>
+        <div class="pair"><button class="btn btn-secondary" type="button" data-test="g">Testar chave</button></div>
+        <p id="msg-g" class="connmsg" role="status"></p>
+      </div>
+    </details>
+
+    <details class="conn">
+      <summary><span>Gemini · IA (grátis para começar)</span><span class="chip chip-warn" id="st-gem">não configurado</span></summary>
+      <div class="conn-body">
+        <p class="muted">Lê o texto de anúncios e analisa os salvos. Chave do Google AI Studio, com cota gratuita e sem cartão.</p>
+        <ol class="steps">
+          <li><span>Entre com sua conta Google e crie a chave</span><a class="btn btn-secondary" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Abrir</a></li>
+        </ol>
+        <label class="field"><span>Cole a chave</span><input id="gemkey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…"></label>
+        <div class="pair"><button class="btn btn-secondary" type="button" data-test="gem">Testar chave</button></div>
+        <p id="msg-gem" class="connmsg" role="status"></p>
+      </div>
+    </details>
+
+    <details class="conn">
+      <summary><span>ChatGPT (OpenAI) · IA paga</span><span class="chip chip-warn" id="st-oai">não configurado</span></summary>
+      <div class="conn-body">
+        <p class="muted">A API é cobrada à parte e não faz parte da assinatura do ChatGPT. Adicione crédito e defina um limite de gasto.</p>
+        <ol class="steps">
+          <li><span>Adicione crédito de cobrança</span><a class="btn btn-secondary" href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noopener">Abrir</a></li>
+          <li><span>Crie a chave de API</span><a class="btn btn-secondary" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">Abrir</a></li>
+        </ol>
+        <label class="field"><span>Cole a chave</span><input id="oaikey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…"></label>
+        <div class="pair"><button class="btn btn-secondary" type="button" data-test="oai">Testar chave</button></div>
+        <p id="msg-oai" class="connmsg" role="status"></p>
+      </div>
+    </details>
+
+    <label class="field"><span>IA ativa</span>
+      <select class="input" id="ai-provider"><option value="none">Nenhuma</option><option value="gemini">Gemini</option><option value="openai">ChatGPT (OpenAI)</option></select>
+      <small>Usada para ler anúncios colados e comparar os salvos. Só uma por vez.</small>
     </label>
+
     <div class="dialog-actions">
       <button class="btn btn-primary" value="save">Salvar</button>
       <button class="btn btn-ghost" type="button" id="btn-clear">Apagar favoritos e anúncios</button>
     </div>
-    <p class="credits">Mapa © OpenStreetMap, © CARTO. Prédios: OpenStreetMap (Overpass) e Google Places. Para instalar, use “Adicionar à tela inicial” do navegador.</p>
+    <p class="credits">Mapa © OpenStreetMap. Prédios: OpenStreetMap (Overpass e Nominatim) e Google Places. As chaves ficam no armazenamento deste aparelho e ficam visíveis a quem inspecionar o site: restrinja-as e limite o gasto.</p>
   </form>
 </dialog>
 
@@ -79,5 +126,6 @@
 
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="app.js"></script>
+<script src="extras.js"></script>
 </body>
 </html>

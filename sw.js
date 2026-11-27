@@ -1,6 +1,6 @@
-const V = 'pp-v1';
-const TILES = 'pp-tiles-v1';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon.svg',
+const V = 'pp-v2';
+const TILES = 'pp-tiles-v2';
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'extras.js', 'manifest.webmanifest', 'icons/icon.svg',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
   'vendor/leaflet/images/marker-icon.png', 'vendor/leaflet/images/layers.png'];
 
@@ -21,7 +21,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  if (url.hostname.endsWith('basemaps.cartocdn.com')) {
+  if (url.hostname === 'tile.openstreetmap.org') {
     e.respondWith(caches.open(TILES).then(async (c) => {
       const hit = await c.match(req);
       if (hit) return hit;

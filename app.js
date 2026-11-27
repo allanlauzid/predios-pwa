@@ -43,7 +43,7 @@ const state = {
   filters: store.get('filters', { mode: 'venda', pMin: '', pMax: '', aMin: '', aMax: '', beds: 0 }),
   favs: store.get('favs', {}),
   listings: store.get('listings', {}),
-  settings: store.get('settings', { gKey: '' }),
+  settings: Object.assign({ gKey: '', gemKey: '', oaiKey: '', aiProvider: 'none' }, store.get('settings', {})),
   pendingShare: null,
   showForm: false,
 };
@@ -101,9 +101,7 @@ function toast(msg) {
 /* ---------- mapa ---------- */
 const map = L.map('map', { zoomControl: false, attributionControl: true, tap: true }).setView(store.get('lastCenter', DEFAULT_CENTER), 16);
 map.attributionControl.setPrefix(false);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-  subdomains: 'abcd', maxZoom: 19, attribution: '© OpenStreetMap · © CARTO',
-}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
 
 const layers = {
   circle: L.circle([0, 0], { radius: 1, color: '#522797', weight: 2, fillColor: '#522797', fillOpacity: 0.08, interactive: false }),
@@ -225,6 +223,8 @@ async function fetchOverpass(g) {
   const q = `[out:json][timeout:25];(
     nwr["building"~"^(apartments|residential|dormitory)$"]["name"]${f};
     nwr["building:flats"]["name"]${f};
+    nwr["building"]["name"]["building:levels"~"^([4-9]|[1-9][0-9]+)$"]${f};
+    nwr["building"]["name"~"^(Edif|Ed\\.|Cond|Residencial|Res\\.|Torre|Solar|Palazzo|Villa)",i]${f};
     nwr["residential"="apartments"]["name"]${f};
     nwr["building"="apartments"]["addr:street"]["addr:housenumber"][!"name"]${f};
   );out center tags 250;`;
@@ -250,6 +250,34 @@ async function fetchOverpass(g) {
     } catch (err) { lastErr = err; }
   }
   throw lastErr || new Error('Overpass indisponível');
+}
+
+function bboxOf(g) {
+  if (g.poly) {
+    const la = g.poly.map((p) => p[0]); const lo = g.poly.map((p) => p[1]);
+    return { s: Math.min(...la), n: Math.max(...la), w: Math.min(...lo), e: Math.max(...lo) };
+  }
+  const dLat = g.radius / 110540;
+  const dLng = g.radius / (111320 * Math.cos(toRad(g.center[0])));
+  return { s: g.center[0] - dLat, n: g.center[0] + dLat, w: g.center[1] - dLng, e: g.center[1] + dLng };
+}
+async function fetchNominatim(g) {
+  const b = bboxOf(g);
+  const out = [];
+  for (const term of ['edifício', 'condomínio']) {
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&bounded=1&accept-language=pt-BR&q=${encodeURIComponent(term)}&viewbox=${b.w},${b.n},${b.e},${b.s}`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('Nominatim ' + r.status);
+    const j = await r.json();
+    for (const p of j) {
+      const parts = String(p.display_name || '').split(',').map((x) => x.trim());
+      const name = p.name || parts[0];
+      if (!name) continue;
+      out.push({ id: `nom:${p.osm_type}/${p.osm_id}`, name, unnamed: false, street: '', address: parts.slice(1, 3).join(', '), lat: +p.lat, lng: +p.lon, src: ['osm'] });
+    }
+    await new Promise((res) => setTimeout(res, 1100));
+  }
+  return out;
 }
 
 async function fetchGoogle(g) {
@@ -297,7 +325,7 @@ async function reverseGeocode(lat, lng) {
     const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=pt-BR&lat=${lat}&lon=${lng}`);
     const j = await r.json();
     const a = j.address || {};
-    state.place = { city: a.city || a.town || a.municipality || a.village || '', suburb: a.suburb || a.neighbourhood || a.quarter || '', state: a.state || '' };
+    state.place = { road: a.road || '', city: a.city || a.town || a.municipality || a.village || '', suburb: a.suburb || a.neighbourhood || a.quarter || '', state: a.state || '' };
   } catch { state.place = {}; }
   updateSubtitle();
 }
@@ -318,17 +346,17 @@ async function runSearch() {
   const seq = ++searchSeq;
   state.loading = true; state.error = null; state.partial = null; state.searched = true;
   render();
-  const jobs = [fetchOverpass(g), state.settings.gKey ? fetchGoogle(g) : Promise.resolve([])];
-  const [osm, goo] = await Promise.allSettled(jobs);
+  const jobs = [fetchOverpass(g), state.settings.gKey ? fetchGoogle(g) : Promise.resolve([]), fetchNominatim(g)];
+  const [osm, goo, nom] = await Promise.allSettled(jobs);
   if (seq !== searchSeq) return;
   state.loading = false;
-  if (osm.status === 'rejected' && goo.status === 'rejected') {
+  if (osm.status === 'rejected' && goo.status === 'rejected' && nom.status === 'rejected') {
     state.error = navigator.onLine ? 'Não foi possível consultar os mapas agora.' : 'Sem internet. Conecte-se para buscar prédios.';
     state.buildings = [];
   } else {
-    if (osm.status === 'rejected') state.partial = 'O OpenStreetMap não respondeu; mostrando só o Google.';
+    if (osm.status === 'rejected' && nom.status === 'rejected') state.partial = 'O OpenStreetMap não respondeu; mostrando só o Google.';
     if (goo.status === 'rejected' && state.settings.gKey) state.partial = 'O Google não respondeu (confira a chave em Ajustes); mostrando só o OpenStreetMap.';
-    state.buildings = mergeBuildings([osm.value || [], goo.value || []], g);
+    state.buildings = mergeBuildings([osm.value || [], goo.value || [], nom.value || []], g);
     if (state.selectedId && !state.buildings.some((b) => b.id === state.selectedId) && !state.favs[state.selectedId]) state.selectedId = null;
   }
   drawPins();
@@ -487,7 +515,7 @@ function viewList() {
       <ul class="list">${state.buildings.map(rowHtml).join('')}</ul>
       ${state.settings.gKey ? '' : `<p class="tip">Quer mais resultados? Em Ajustes dá para adicionar uma chave do Google Places e somar os prédios do Google aos do OpenStreetMap.</p>`}`;
   }
-  return share + head + body;
+  return firstRunTip() + share + head + body;
 }
 
 function viewFilters() {
@@ -563,26 +591,13 @@ function viewDetail(b) {
       ${L_.hint ? `<p class="muted num">Filtros aplicados: ${esc(L_.hint)}</p>` : '<p class="muted">Sem filtros de preço ou metragem. Defina na aba Filtros.</p>'}
       <button class="btn btn-secondary btn-block" data-act="fav" data-id="${esc(b.id)}" aria-pressed="${!!state.favs[b.id]}">${state.favs[b.id] ? I.heartOn + ' Salvo' : I.heart + ' Salvar prédio'}</button>
     </div>
-    <h3 class="section">Outros lugares para procurar</h3>
-    ${L_.others.map((o) => `<a class="linkrow" href="${esc(o.url)}" target="_blank" rel="noopener"><span>${esc(o.label)}<small>${esc(o.note)}</small></span>${I.ext}</a>`).join('')}
+    ${searchHub(b, L_)}
     <h3 class="section">Anúncios salvos neste prédio</h3>
     ${listings.length ? listings.map((l) => listingHtml(b.id, l)).join('') : '<p class="muted">Nenhum ainda. No navegador, compartilhe o anúncio com este app ou cole o link abaixo.</p>'}
-    ${formOpen ? `<form class="form" id="listing-form" data-id="${esc(b.id)}" style="margin-top:16px" autocomplete="off">
-      <div class="field"><span>Link do anúncio</span><input class="input" name="url" type="url" inputmode="url" placeholder="https://www.olx.com.br/…" value="${esc(pre.url || '')}"></div>
-      <div class="pair">
-        <div class="field"><span>Preço (R$)</span><input class="input" name="price" inputmode="numeric" placeholder="450000"></div>
-        <div class="field"><span>Metragem (m²)</span><input class="input" name="area" inputmode="numeric" placeholder="62"></div>
-      </div>
-      <div class="pair">
-        <div class="field"><span>Quartos</span><input class="input" name="beds" inputmode="numeric" placeholder="2"></div>
-        <div class="field"><span>Contato</span><input class="input" name="contact" inputmode="tel" placeholder="(11) 90000-0000"></div>
-      </div>
-      <div class="field"><span>Observação</span><input class="input" name="note" placeholder="Andar alto, aceita pet…" value="${esc(pre.title || '')}"></div>
-      <div class="pair"><button class="btn btn-primary" type="submit">Salvar anúncio</button><button class="btn btn-ghost" type="button" data-act="cancel-form">Cancelar</button></div>
-    </form>` : `<div class="actions"><button class="btn btn-secondary btn-block" data-act="add-listing">${I.plus} Adicionar anúncio</button></div>`}`;
+    ${formOpen ? listingForm(b, pre) : `<div class="actions"><button class="btn btn-secondary btn-block" data-act="add-listing">${I.plus} Adicionar anúncio</button></div>`}`;
 }
 
-function viewSaved() {
+function viewSavedBuildings() {
   const favs = Object.values(state.favs);
   const orphan = Object.keys(state.listings).filter((id) => !state.favs[id] && (state.listings[id] || []).length && findBuilding(id));
   const list = [...favs, ...orphan.map(findBuilding)];
@@ -596,7 +611,7 @@ function render() {
   document.querySelectorAll('.tabs [role=tab]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === state.tab)));
   const keepScroll = el.dataset.view === (detail ? 'detail' : state.tab) ? el.scrollTop : 0;
   el.dataset.view = detail ? 'detail' : state.tab;
-  el.innerHTML = detail ? viewDetail(detail) : state.tab === 'filtros' ? viewFilters() : state.tab === 'salvos' ? viewSaved() : viewList();
+  el.innerHTML = detail ? viewDetail(detail) : state.tab === 'filtros' ? viewFilters() : state.tab === 'buscar' ? viewSearch() : state.tab === 'salvos' ? viewSaved() : viewList();
   el.scrollTop = keepScroll;
 }
 
@@ -642,7 +657,7 @@ $('#content').addEventListener('click', (e) => {
     case 'retry': runSearch(); break;
     case 'mode-circle': setMode('circle'); break;
     case 'mode-draw': setMode('draw'); break;
-    case 'mode': state.filters.mode = v; store.set('filters', state.filters); render(); break;
+    case 'mode': if (state.search) state.search.q = null; state.filters.mode = v; store.set('filters', state.filters); render(); break;
     case 'beds': state.filters.beds = +v; store.set('filters', state.filters); render(); break;
     case 'add-listing': state.showForm = true; render(); $('#listing-form input')?.focus(); break;
     case 'cancel-form': state.showForm = false; state.pendingShare = null; render(); break;
@@ -678,7 +693,7 @@ $('#content').addEventListener('submit', (e) => {
   const num = (k) => { const n = parseInt(digits(fd.get(k)), 10); return Number.isFinite(n) ? n : null; };
   const url = String(fd.get('url') || '').trim();
   if (url && !/^https?:\/\//i.test(url)) { toast('O link precisa começar com http:// ou https://'); return; }
-  const l = { id: String(Date.now()), url, price: num('price'), area: num('area'), beds: num('beds'), contact: String(fd.get('contact') || '').trim(), note: String(fd.get('note') || '').trim() };
+  const l = { id: String(Date.now()), url, mode: fd.get('mode') === 'aluguel' ? 'aluguel' : 'venda', status: 'novo', rating: 0, price: num('price'), area: num('area'), beds: num('beds'), vagas: num('vagas'), condo: num('condo'), iptu: num('iptu'), contact: String(fd.get('contact') || '').trim(), note: String(fd.get('note') || '').trim() };
   if (!l.url && !l.price && !l.area && !l.contact && !l.note) { toast('Preencha ao menos um campo.'); return; }
   (state.listings[bid] = state.listings[bid] || []).unshift(l);
   store.set('listings', state.listings);
@@ -696,24 +711,6 @@ document.querySelector('.tabs').addEventListener('click', (e) => {
   if (!isDesktop() && vis <= snaps().peek + 4) snapTo('half');
 });
 
-/* ---------- ajustes ---------- */
-const dlg = $('#settings');
-$('#btn-settings').addEventListener('click', () => { $('#gkey').value = state.settings.gKey || ''; dlg.showModal(); });
-dlg.addEventListener('close', () => {
-  if (dlg.returnValue === 'save') {
-    state.settings.gKey = $('#gkey').value.trim();
-    store.set('settings', state.settings);
-    toast(state.settings.gKey ? 'Chave salva. Buscando de novo…' : 'Chave removida.');
-    if (state.center || state.area.type === 'poly') runSearch(); else render();
-  }
-  dlg.returnValue = '';
-});
-$('#btn-clear').addEventListener('click', () => {
-  if (!confirm('Apagar todos os prédios salvos e anúncios deste aparelho?')) return;
-  state.favs = {}; state.listings = {}; store.set('favs', {}); store.set('listings', {});
-  dlg.close(); drawPins(); render(); toast('Dados apagados.');
-});
-
 /* ---------- compartilhar para o app (share target) ---------- */
 (function readShare() {
   const q = new URLSearchParams(location.search);
@@ -727,9 +724,11 @@ $('#btn-clear').addEventListener('click', () => {
   history.replaceState(null, '', location.pathname);
 })();
 
-/* ---------- início ---------- */
-render();
-updateSubtitle();
-addEventListener('online', () => { if (state.error && (state.center || state.area.type === 'poly')) runSearch(); });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-locate({ quiet: true });
+/* ---------- início (chamado por extras.js) ---------- */
+function boot() {
+  render();
+  updateSubtitle();
+  addEventListener('online', () => { if (state.error && (state.center || state.area.type === 'poly')) runSearch(); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  locate({ quiet: true });
+}

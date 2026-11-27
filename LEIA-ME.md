@@ -12,3 +12,6 @@ Ajustes (engrenagem) > cole a chave do Google Places (New). Restrinja por domín
 
 ## Ajustar links da OLX
 Os parâmetros de filtro estão na função `searchLinks` em app.js (q, ps, pe, ss, se, ros).
+
+## Atualizando o site já publicado
+Substitua todos os arquivos do repositório (inclusive extras.js e sw.js). Depois abra o site, feche e abra de novo (o app instalado atualiza no segundo acesso).
